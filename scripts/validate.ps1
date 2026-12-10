@@ -1,8 +1,16 @@
 [CmdletBinding()]
-param()
+param([string]$NuExecutable)
 
 $ErrorActionPreference = "Stop"
 $repoRoot = Split-Path -Parent $PSScriptRoot
+if (-not $NuExecutable) {
+    $userNu = Join-Path $env:LOCALAPPDATA "Programs\nu\bin\nu.exe"
+    $NuExecutable = if (Test-Path -LiteralPath $userNu) { $userNu } else { "nu" }
+}
+$nuVersion = & $NuExecutable --version
+if ($LASTEXITCODE -ne 0 -or [version]$nuVersion -lt [version]"0.117.0") {
+    throw "Nushell 0.117.0 or newer is required for prompt validation; found '$nuVersion' at '$NuExecutable'."
+}
 
 function Assert-ValidPowerShell {
     param([string]$Path)
@@ -23,7 +31,7 @@ function Assert-ValidPowerShell {
 function Invoke-Nu {
     param([string]$Command)
 
-    & nu -c $Command
+    & $NuExecutable -c $Command
     if ($LASTEXITCODE -ne 0) {
         throw "Nushell validation failed: $Command"
     }
@@ -35,6 +43,11 @@ Assert-ValidPowerShell (Join-Path $repoRoot "nushell\api\dpapi.ps1")
 Invoke-Nu "use ./nushell/api/auth.nu *"
 Invoke-Nu "use ./nushell/api/import-postman.nu *"
 Invoke-Nu "use ./nushell/db/environment.nu *"
+
+& $NuExecutable --no-config-file --no-history (Join-Path $repoRoot "scripts\test-prompt.nu")
+if ($LASTEXITCODE -ne 0) {
+    throw "Nushell prompt validation failed."
+}
 
 $token = '{"access_token":"validation","expires_at":"2099-01-01T00:00:00Z"}'
 $encrypted = $token | & powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $repoRoot "nushell\api\dpapi.ps1") protect

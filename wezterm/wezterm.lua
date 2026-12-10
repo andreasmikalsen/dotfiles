@@ -103,7 +103,17 @@ end)
 -- General
 -- =============================================================================
 
-config.default_prog = { "nu" }
+-- Prefer the current-user WinGet installation, which can be newer than a
+-- machine-wide installation earlier on the Windows PATH.
+local user_profile = os.getenv("USERPROFILE")
+local user_nu = user_profile and (user_profile .. "\\AppData\\Local\\Programs\\nu\\bin\\nu.exe")
+local user_nu_file = user_nu and io.open(user_nu, "rb")
+if user_nu_file then
+	user_nu_file:close()
+	config.default_prog = { user_nu }
+else
+	config.default_prog = { "nu" }
+end
 
 config.initial_cols = 120
 config.initial_rows = 28

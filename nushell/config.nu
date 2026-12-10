@@ -16,27 +16,15 @@ $env.config.history.file_format = "sqlite"
 # Workaround for WezTerm/Nushell rendering issue
 $env.config.shell_integration.osc133 = false
 
-if "DOTFILES" in $env {
-  let starship_config = ($env.DOTFILES | path join "starship" "starship.toml")
-  if ($starship_config | path exists) {
-    $env.STARSHIP_CONFIG = $starship_config
-  }
-}
-
-# Nushell loads vendor autoload files automatically. Generate them only when absent
-# so starting a shell never depends on rewriting files or optional commands.
 let vendor_autoload = ($nu.data-dir | path join "vendor/autoload")
-mkdir $vendor_autoload
-
-let starship_autoload = ($vendor_autoload | path join "starship.nu")
-if (which starship | is-not-empty) and not ($starship_autoload | path exists) {
-  starship init nu | save -f $starship_autoload
-}
-
+# Keep the existing zoxide integration, generating it only when absent.
 let zoxide_autoload = ($vendor_autoload | path join "zoxide.nu")
 if (which zoxide | is-not-empty) and not ($zoxide_autoload | path exists) {
+  mkdir $vendor_autoload
   zoxide init nushell | save -f $zoxide_autoload
 }
+
+source ($nu.default-config-dir | path join "prompt.nu")
 
 alias pui     = pod tui
 alias nudb    = cd $env.NU_DB_HOME
@@ -51,6 +39,7 @@ alias nuobs   = cd $env.NU_OBSERVE_HOME
 alias sfy     = spotify_player
 alias spotify = spotify_player
 alias todo    = nvim ~/todo
+alias doc     = nvim ~/doc
 
 source ($nu.default-config-dir | path join "nu_scripts" "git-completion.nu")
 

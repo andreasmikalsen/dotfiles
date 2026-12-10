@@ -6,12 +6,13 @@ Personal Windows development environment centered on Nushell, Neovim, and WezTer
 
 - Nushell with API, database, Podman, and observability command modules.
 - Neovim with lazy.nvim, Mason, LSP, formatting, Git, and database tooling.
-- WezTerm, Starship, Yazi, gh-dash, and spotify-player.
+- WezTerm, a native Nushell prompt, Yazi, gh-dash, and spotify-player.
 - A bundled FiraCode Nerd Font, installed by setup for the current user.
 
 ## Requirements
 
 - Windows 10 or 11 with PowerShell 5.1 and WinGet.
+- Nushell 0.117.0 or newer for the native prompt. Older versions cannot load its repaint command.
 - Internet access for package and plugin installation.
 - Run from a normal user PowerShell session. The Nushell package requests machine scope and may prompt for elevation.
 - Go is installed automatically by setup. Do not install it separately unless you prefer to manage it yourself.
@@ -49,6 +50,14 @@ Run only selected parts when updating an existing machine:
 
 Restart the terminal after setup so persistent user environment variables are available everywhere. Set your terminal profile to launch `nu` if desired.
 
+If an older machine-wide Nushell takes precedence on PATH after a user-scoped upgrade, configure the terminal profile to launch `%LOCALAPPDATA%\Programs\nu\bin\nu.exe` directly. WezTerm prefers this user-scoped installation when it exists. You can check the version inside the new shell with `version | get version`.
+
+## Nushell prompt
+
+The prompt displays the current directory and Git branch, followed by counts such as `↑2` for commits ahead of the upstream, `↓1` for commits behind, `~3` for tracked files with changes, and `?2` for untracked files or directories. `[no upstream]` means the branch has no tracking branch, so unpushed commits cannot be counted; `[upstream gone]` means its configured upstream is missing. Ahead/behind compares with the last fetched upstream state; the prompt does not fetch automatically. The prompt symbol turns red after a failed command. Commands taking at least 500 ms show their duration on the right.
+
+Git status runs in a background job, then automatically updates the prompt when it finishes without interrupting typing. A previous check is cancelled when a new command begins or the directory changes, keeping stale results from replacing the current prompt. Git status is refreshed after commands; changes made in another application appear after the next command. Automatic repaint requires Nushell 0.117.0 or newer.
+
 ## Managed locations
 
 The repository remains the source of truth. Setup creates junctions from application config locations to these directories:
@@ -82,7 +91,7 @@ Run the local validation suite after changing configuration:
 .\scripts\validate.ps1
 ```
 
-It parses the PowerShell and Nushell modules, verifies a local DPAPI round trip, checks database default-environment selection, and validates installed WezTerm and Neovim configurations.
+It parses the PowerShell and Nushell modules, checks the native prompt and Git status behavior, verifies a local DPAPI round trip, checks database default-environment selection, and validates installed WezTerm and Neovim configurations. It prefers the user-scoped Nushell installation; pass `-NuExecutable <path>` to choose another 0.117+ binary.
 
 ## Updating and recovery
 

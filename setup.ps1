@@ -239,7 +239,8 @@ function Ensure-Cargo {
 function Ensure-CargoPackage {
     param(
         [string]$Package,
-        [string]$Command = $Package
+        [string]$Command = $Package,
+        [string]$GitUrl
     )
 
     if (Get-Command $Command -ErrorAction SilentlyContinue) {
@@ -252,7 +253,12 @@ function Ensure-CargoPackage {
 
     Write-Host "[INSTALL] $Package..."
 
-    cargo install $Package
+    if ($GitUrl) {
+        cargo install --git $GitUrl --locked $Package
+    }
+    else {
+        cargo install $Package
+    }
 
     if ($LASTEXITCODE -ne 0) {
         throw "Failed to install Cargo package '$Package'."
@@ -597,7 +603,6 @@ if (-not $SkipToolInstall) {
 Ensure-WingetPackage "Git.Git" "Git"
 Ensure-WingetPackage "Neovim.Neovim" "Neovim"
 Ensure-WingetPackage "Nushell.Nushell" "Nushell" @("--scope", "machine")
-Ensure-WingetPackage "Starship.Starship" "Starship"
 Ensure-WingetPackage "GitHub.cli" "GitHub CLI"
 Ensure-WingetPackage "dandavison.delta" "Delta"
 Ensure-WingetPackage "wez.wezterm" "WezTerm"
@@ -644,6 +649,7 @@ Ensure-CargoPackage "gh-review" "gh-review"
 Ensure-CargoPackage "bottom" "bottom"
 Ensure-CargoPackage "tetro-tui" "tetro-tui"
 Ensure-CargoPackage "jwt-cli" "jwt-cli"
+Ensure-CargoPackage "aztui" -GitUrl "https://github.com/andreasmikalsen/aztui"
 Ensure-Rainfrog
 
 # Custom spotify player
