@@ -38,7 +38,7 @@ Apply the setup:
 .\setup.ps1
 ```
 
-The script installs command-line tools, sets user environment variables, creates private workspaces, installs the bundled font, and creates configuration junctions. It asks before replacing an existing configuration directory and moves the existing directory to a timestamped backup beside the target.
+The script installs command-line tools, sets user environment variables, creates private workspaces, installs the bundled font, and creates configuration junctions. It asks before replacing an existing configuration directory and moves the existing directory to a timestamped backup beside the target. It checks the Nushell executable WezTerm will choose and stops if it is older than 0.117.0; it also checks the Nushell and WezTerm junctions and warns if either is missing or points elsewhere.
 
 Run only selected parts when updating an existing machine:
 
@@ -95,4 +95,17 @@ It parses the PowerShell and Nushell modules, checks the native prompt and Git s
 
 ## Updating and recovery
 
-Pull changes and rerun `setup.ps1`; existing matching junctions and installed tools are left in place. To stop managing one application, remove only its junction and restore or create a real config directory at that location. Do not delete the repository or private workspaces unless you intend to remove their configuration and data.
+Pull changes and rerun `setup.ps1`; existing matching junctions and installed tools are left in place. If setup reports an outdated Nushell, review and upgrade it with the updater below, then rerun setup. Fully restart WezTerm after changing its config or Nushell installation.
+
+Use the updater to review available WinGet updates for Nushell, WezTerm, Neovim, Git, and GitHub CLI. It asks before upgrading:
+
+```powershell
+.\update.ps1
+.\update.ps1 -WhatIf
+.\update.ps1 -Tool Nushell,WezTerm
+.\update.ps1 -Tool Nushell -Scope user
+```
+
+If WinGet finds multiple installations of a tool, the updater asks you to resolve them individually using `-Scope user` or `-Scope machine`. Some installers are registered under the same scope even when their executable paths differ; if scope filtering remains ambiguous, inspect `winget list --exact --id Nushell.Nushell --details` and manage those installations individually. Ensure the executable selected by WezTerm is at least Nushell 0.117.0. The updater does not manage Cargo tools, GitHub extensions, or the custom Spotify Player build.
+
+To stop managing one application, remove only its junction and restore or create a real config directory at that location. Do not delete the repository or private workspaces unless you intend to remove their configuration and data.

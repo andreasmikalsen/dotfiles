@@ -38,6 +38,7 @@ function Invoke-Nu {
 }
 
 Assert-ValidPowerShell (Join-Path $repoRoot "setup.ps1")
+Assert-ValidPowerShell (Join-Path $repoRoot "update.ps1")
 Assert-ValidPowerShell (Join-Path $repoRoot "nushell\api\dpapi.ps1")
 
 Invoke-Nu "use ./nushell/api/auth.nu *"

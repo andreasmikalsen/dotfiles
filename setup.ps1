@@ -115,6 +115,54 @@ function Ensure-WingetPackage {
     Refresh-Path
 }
 
+function Test-NushellVersion {
+    param([string]$Path)
+
+    try {
+        $output = & $Path --version 2>$null
+        if ($LASTEXITCODE -ne 0) { return $null }
+        $parsed = $null
+        if ([version]::TryParse(([string]$output).Trim(), [ref]$parsed)) {
+            return $parsed
+        }
+    }
+    catch { }
+
+    return $null
+}
+
+function Ensure-NushellVersion {
+    $minimum = [version]"0.117.0"
+    $userNu = Join-Path $env:LOCALAPPDATA "Programs\nu\bin\nu.exe"
+    $pathCommand = Get-Command nu.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    $pathNu = if ($pathCommand) { $pathCommand.Source } else { $null }
+    $selectedNu = if (Test-Path -LiteralPath $userNu) { $userNu } else { $pathNu }
+
+    if (-not $selectedNu) {
+        throw "Nushell was not found. Install Nushell $minimum or newer, then rerun setup."
+    }
+
+    $installed = Test-NushellVersion $selectedNu
+    if ($null -eq $installed) {
+        throw "Could not determine the Nushell version at '$selectedNu'. Fix the installation, then rerun setup."
+    }
+
+    Write-Host "[CHECK] WezTerm Nushell: $selectedNu ($installed)"
+    if ($pathNu -and $pathNu -ine $selectedNu) {
+        $pathVersion = Test-NushellVersion $pathNu
+        Write-Host "[CHECK] PATH Nushell: $pathNu ($pathVersion)"
+        if ($null -eq $pathVersion -or $pathVersion -lt $minimum) {
+            Write-Warning "Other terminal profiles may launch an outdated Nushell from PATH. Point them to '$selectedNu'."
+        }
+    }
+
+    if ($installed -lt $minimum) {
+        throw "WezTerm would launch Nushell $installed at '$selectedNu', but this config requires $minimum or newer. Run .\update.ps1 to review and upgrade Nushell, then rerun setup. Check both user and machine installations if WinGet reports multiple matches."
+    }
+
+    Write-Host "[OK] Nushell meets the minimum version requirement ($minimum)."
+}
+
 
 # ============================================================
 # MSVC Build Tools
@@ -469,7 +517,7 @@ function Create-Junction {
         $answer = Read-Host "Back up '$Target' and recreate the junction? (y/N)"
 
         if ($answer -notin @("y", "Y")) {
-            Write-Host "Skipping."
+            Write-Warning "Skipped configuration junction '$Target'; it does not point to '$Source'."
             return
         }
 
@@ -527,6 +575,16 @@ function Initialize-Neovim {
 # ============================================================
 # Environment
 # ============================================================
+
+# Detect an existing incompatible executable before running the long installer.
+# On a new machine the post-install check below handles a missing executable.
+$userNuCandidate = Join-Path $env:LOCALAPPDATA "Programs\nu\bin\nu.exe"
+if ((Test-Path -LiteralPath $userNuCandidate) -or (Get-Command nu.exe -CommandType Application -ErrorAction SilentlyContinue)) {
+    Ensure-NushellVersion
+}
+elseif ($SkipToolInstall) {
+    throw "Nushell was not found and -SkipToolInstall was specified. Install Nushell 0.117.0 or newer, then rerun setup."
+}
 
 $env:DOTFILES = $repoRoot
 
@@ -681,6 +739,29 @@ else {
     Write-Host "[SKIP] Dependency installation skipped."
 }
 
+function Test-ConfigJunction {
+    param([string]$Target, [string]$Source)
+
+    $item = Get-Item -LiteralPath $Target -Force -ErrorAction SilentlyContinue
+    if (-not $item -or -not ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -or -not $item.Target) {
+        Write-Warning "Configuration path '$Target' is not linked to '$Source'."
+        return
+    }
+
+    $actual = [IO.Path]::GetFullPath([string]$item.Target).TrimEnd('\')
+    $expected = [IO.Path]::GetFullPath($Source).TrimEnd('\')
+    if ($actual -ine $expected) {
+        Write-Warning "Configuration path '$Target' points to '$actual', not '$expected'."
+    }
+    else {
+        Write-Host "[OK] Configuration link: $Target -> $expected"
+    }
+}
+
+# Check even when tool installation is skipped: an old executable can prevent
+# the entire Nushell config, including the terminal rendering workaround, loading.
+Ensure-NushellVersion
+
 
 # ============================================================
 # Junctions
@@ -717,6 +798,12 @@ if (-not $SkipLinks) {
 }
 else {
     Write-Host "[SKIP] Junction setup skipped."
+}
+
+Test-ConfigJunction $nuTarget $nuSource
+Test-ConfigJunction $weztermTarget $weztermSource
+if ($env:XDG_CONFIG_HOME) {
+    Write-Warning "XDG_CONFIG_HOME is set to '$env:XDG_CONFIG_HOME'; Nushell or WezTerm may use configuration outside the standard junctions. Verify the active config paths."
 }
 
 
